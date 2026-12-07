@@ -126,9 +126,9 @@ bash scripts/setup_claude_bridge.sh \
 
 ## Phase 5: 接入登录与登录后终验（获交付方放行后执行）
 
-根据交付方提供的凭据形态，查阅 [`references/login-modes.md`](references/login-modes.md) 完成接入：
-- **Mode A（推荐）**：将交付方签发的 `CLAUDE_CODE_OAUTH_TOKEN`（`sk-ant-oat01-...`）与 `CLAUDE_CODE_SUBSCRIPTION_TYPE` 合并写入 `~/.claude/settings.json` 的 `env`（**务必保留 Phase 3.3 已写入的 `HTTP(S)_PROXY`、`ALL_PROXY=""`、`TZ` 与 4 项隐私开关**）；
-- **Mode B（备选）**：重开终端（确保 `claude()` Fail-Closed 包装器生效）执行 `claude login` 完成 OAuth 授权。
+根据交付方指定的接入方式，查阅 [`references/login-modes.md`](references/login-modes.md) 完成接入：
+- **Mode B（单人实测 / 满血体验首选）**：重开终端（确保 `claude()` Fail-Closed 包装器生效）执行 `claude auth login`，将终端生成的授权链接发给交付方在其同出口隔离指纹浏览器点 `Authorize`，将回传的授权码粘贴回终端写入 macOS Keychain（全程零网页/邮箱接触，且 `/usage` 满血可用）；
+- **Mode A（异步批量发号备选）**：将交付方签发的 `CLAUDE_CODE_OAUTH_TOKEN`（`sk-ant-oat01-...`）与 `CLAUDE_CODE_SUBSCRIPTION_TYPE` 合并写入 `~/.claude/settings.json` 的 `env`（保留 Phase 3.3 已写入的 `HTTP(S)_PROXY`、`ALL_PROXY=""`、`TZ` 与 4 项隐私开关）。
 
 完成接入后，重开新终端并运行登录后终验：
 

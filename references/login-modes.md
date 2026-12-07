@@ -4,11 +4,33 @@
 
 ---
 
-## Mode A（推荐 · 商业化 / 跨人交付首选）：`setup-token` 无密码接入
+## Mode B（单人实测 / 满血体验首选）：跨机代点原生 OAuth 授权
 
 **核心优势**：
-- 接收方电脑全程**无需登录 `claude.ai` 网页端**、无需接触账号密码或注册邮箱，杜绝浏览器指纹与 Cookie 污染；
-- Token 通过官方原生直连 Anthropic API，非第三方反代，有效期约 1 年。
+- **100% 满血原生体验**：`/usage`、`/status`、5 小时/周实时额度与自动静默续签全部正常；
+- **凭据加密隔离**：Access/Refresh Token 直接加密存入接收方 macOS Keychain，无明文 Token 裸露在配置文件里；
+- **零网页/邮箱接触**：接收方全程不需要在自己浏览器登录 `claude.ai` 或账号邮箱，由交付方在隔离指纹浏览器内代点授权。
+
+### 协同操作步骤（30 秒完成，需双方同出口 IP）
+
+1. **前置确认**：确保接收方已重开新终端（使 `claude()` Fail-Closed 包装器生效），且交付方隔离浏览器与接收方独立桥接使用**同一个公网出口 IP**。
+2. **接收方发起登录**：在接收方新终端执行：
+   ```bash
+   claude auth login
+   ```
+   *(若终端尝试自动拉起本机浏览器，无需在接收方浏览器登录，直接复制终端打印的完整授权链接发给交付方；若需强制禁止弹本机浏览器并直接走手填码页，可加 `BROWSER=none claude auth login` 或 `SSH_CONNECTION=1 claude auth login`。)*
+3. **交付方代点授权**：交付方将链接粘贴到该账号专属的隔离指纹浏览器窗口中打开，核对账号后点击 `Authorize`。
+4. **回传授权码并落盘**：
+   - **常规情况（网页显示授权码）**：交付方将网页生成的授权码复制发给接收方，接收方粘贴回终端回车，凭据自动写入 macOS Keychain；
+   - **极少数兜底情况（若浏览器尝试跳转 `http://localhost:<port>/callback?...` 显示无法访问）**：交付方直接复制浏览器地址栏完整 URL 发给接收方，接收方在自己终端执行 `curl "<完整URL>"` 即可完成本地回调落盘。
+5. **核验**：接收方在终端执行 `claude auth status` 确认已登录且为目标订阅档位，随后运行 `verify_onboarding.sh --stage post-login`。
+
+---
+
+## Mode A（异步发号 / 批量商业化备选）：`setup-token` 无密码接入
+
+**适用场景**：需要提前签发凭据、像卡密一样异步自助交付（无需双方实时在线配合）。  
+**已知取舍**：`setup-token` 仅含推理作用域（无 `user:profile` 权限），终端内敲 `/usage` 会报 `403`（由交付方在隔离浏览器查看 `https://claude.ai/settings/usage`），且明文存放于 `settings.json`。
 
 ### Step 1：交付方在受控环境签发 Token
 交付方在自己已绑定该账号固定出口的终端与隔离指纹浏览器中执行：
@@ -42,24 +64,7 @@
 ```
 
 - 若为 Max / Ultra 账号，将 `CLAUDE_CODE_SUBSCRIPTION_TYPE` 改为 `"max"`，并补加 `"CLAUDE_CODE_RATE_LIMIT_TIER": "default_claude_max_20x"`。
-- 设置严格文件权限：`chmod 600 ~/.claude/settings.json`。
-- **必须关闭并重开一个新的终端窗口**使配置生效。
-
-### Mode A 日常使用说明
-- `setup-token` 仅具备模型推理权限（无 `user:profile` 权限），终端内敲 `/usage` 或接入第三方菜单栏额度插件报 `403` 属正常现象，切勿安装第三方探额插件反复重试。
-- 需要查询实时剩余额度时，由交付方在其专属指纹浏览器查看 `https://claude.ai/settings/usage`。
-
----
-
-## Mode B（备选 · 全权移交）：原生 `claude login` OAuth 授权
-
-仅在交付方明确将完整账号使用权交由接收方时采用：
-
-1. 确认 `verify_onboarding.sh --stage pre-login` 已全部通过（出口 IP 精确锁定，浏览器旧 Cookie 已清零）；
-2. 在新开终端执行 `claude` 或 `claude login`，选择订阅账号登录，复制终端输出的授权 URL；
-3. 在独立干净的浏览器 Profile（或已清空旧 `claude.ai` Cookie 且禁用 WebRTC 的窗口）打开授权链接，完成邮箱验证码登录并授权；
-4. 授权回跳完成后，在终端执行 `/status` 核对当前邮箱与订阅档位；
-5. **后续纪律**：登录完成后关闭网页端标签页，日常仅使用 CLI，切勿在不同网络/手机端随意登录同一账号。
+- 设置严格文件权限：`chmod 600 ~/.claude/settings.json`，随后**重开新终端**生效。
 
 ---
 
