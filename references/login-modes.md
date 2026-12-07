@@ -17,13 +17,22 @@
 3. 将网页返回的授权码粘回终端，生成以 `sk-ant-oat01-` 开头的长效 Token，私下加密发给接收方。
 
 ### Step 2：接收方写入 `~/.claude/settings.json`
-由接收方（或 Codex 协助）先备份现有 `~/.claude/settings.json`，再写入 `CLAUDE_CODE_OAUTH_TOKEN` 与订阅档位标识（保留已配好的 4 项隐私防遥测变量）：
+由接收方（或 Codex 协助）先备份现有 `~/.claude/settings.json`，再将 `CLAUDE_CODE_OAUTH_TOKEN` 与订阅档位标识**合并**写入 `env`（**务必保留 Phase 3.3 已写入的独立桥接 `HTTP(S)_PROXY`、`ALL_PROXY=""`、`TZ` 与 4 项隐私防遥测开关**）：
 
 ```json
 {
   "env": {
     "CLAUDE_CODE_OAUTH_TOKEN": "<填入交付方提供的 sk-ant-oat01-...>",
     "CLAUDE_CODE_SUBSCRIPTION_TYPE": "pro",
+    "HTTP_PROXY": "http://127.0.0.1:27895",
+    "HTTPS_PROXY": "http://127.0.0.1:27895",
+    "http_proxy": "http://127.0.0.1:27895",
+    "https_proxy": "http://127.0.0.1:27895",
+    "ALL_PROXY": "",
+    "all_proxy": "",
+    "NO_PROXY": "localhost,127.0.0.1,::1,*.local,*.lan,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+    "no_proxy": "localhost,127.0.0.1,::1,*.local,*.lan,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+    "TZ": "America/Los_Angeles",
     "DISABLE_TELEMETRY": "1",
     "DISABLE_ERROR_REPORTING": "1",
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
