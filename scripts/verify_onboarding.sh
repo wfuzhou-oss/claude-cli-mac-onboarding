@@ -169,7 +169,7 @@ if [ "$STAGE" = "pre-login" ]; then
   if [ -f "$HOME/.claude.json" ]; then
     A5_ISSUES="$A5_ISSUES ~/.claude.json"
   fi
-  for sub in projects history.jsonl statsig telemetry backups; do
+  for sub in .credentials.json projects history.jsonl statsig telemetry backups; do
     [ -e "$HOME/.claude/$sub" ] && A5_ISSUES="$A5_ISSUES ~/.claude/$sub"
   done
 fi
@@ -301,14 +301,17 @@ fi
 # ======================================================================
 printf "\n${CYAN}[Domain C] Main Network Baseline & System Leak Defense${NC}\n"
 
-# C1. TUN utun interface active with Fake-IP (198.18.0.0/15)
+# C1. TUN utun interface active (check kernel route for Fake-IP 198.18.0.1 first, then ifconfig fallback)
+C1_RT_IF="$(route -n get 198.18.0.1 2>/dev/null | awk '/interface:/ {print $2; exit}' || true)"
 C1_TUN="$(ifconfig 2>/dev/null | awk '/^utun[0-9]+:/{iface=$1; sub(":","",iface); in_u=1; next} /^[^ \t]/{in_u=0} in_u && /inet 198\.1[89]\./{print iface " (" $2 ")"; exit}' || true)"
-if [ -n "$C1_TUN" ]; then
+if [[ "$C1_RT_IF" == utun* ]]; then
+  record_result "C1" "PASS" "Clash TUN virtual NIC active" "198.18.0.1 routes via $C1_RT_IF${C1_TUN:+ [$C1_TUN]}"
+elif [ -n "$C1_TUN" ]; then
   record_result "C1" "PASS" "Clash TUN virtual NIC active" "Fake-IP utun detected: $C1_TUN"
 elif [ "$BRIDGE_PORT" != "0" ]; then
-  record_result "C1" "WARN" "Clash TUN virtual NIC active" "No 198.18.0.0/15 utun detected (Claude CLI is isolated via dedicated bridge, but enabling TUN is still recommended for system defense)"
+  record_result "C1" "WARN" "Clash TUN virtual NIC active" "198.18.0.1 not routed via utun (if='${C1_RT_IF:-none}'); Claude CLI is still isolated via dedicated bridge"
 else
-  record_result "C1" "FAIL" "Clash TUN virtual NIC active" "No utun interface with 198.18.0.0/15 found (enable TUN Mode in Clash Verge)"
+  record_result "C1" "FAIL" "Clash TUN virtual NIC active" "No utun route for 198.18.0.1 found (enable TUN Mode in Clash Verge)"
 fi
 
 # Locate active Clash Verge Rev profile or runtime config
@@ -546,12 +549,40 @@ except Exception:
     print("0")
 PY
 )"
+  HAS_CRED_FILE=0
+  [ -s "$HOME/.claude/.credentials.json" ] && HAS_CRED_FILE=1
+  HAS_KC_FIND=0
+  if [ -n "$A4_CLI" ] || security find-generic-password -s "Claude Code-credentials" >/dev/null 2>&1; then
+    HAS_KC_FIND=1
+  fi
+  HAS_OAUTH_ACCT="$(python3 - "$HOME/.claude.json" <<'PY'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+    print("1" if isinstance(d.get("oauthAccount"), dict) and d["oauthAccount"] else "0")
+except Exception:
+    print("0")
+PY
+)"
+  CLI_AUTH_OK=0
+  if command -v claude >/dev/null 2>&1; then
+    if claude auth status 2>/dev/null | grep -qiE '"loggedIn"[[:space:]]*:[[:space:]]*true|logged in'; then
+      CLI_AUTH_OK=1
+    fi
+  fi
+
   if [ "$HAS_TOKEN" = "1" ]; then
     record_result "D4" "PASS" "Post-login auth present (Mode A)" "Valid setup-token configured in settings.json"
-  elif [ -n "$A4_CLI" ]; then
+  elif [ "$HAS_KC_FIND" = "1" ]; then
     record_result "D4" "PASS" "Post-login auth present (Mode B)" "Native OAuth Keychain credential present"
+  elif [ "$HAS_CRED_FILE" = "1" ]; then
+    record_result "D4" "PASS" "Post-login auth present (Mode B)" "Native OAuth credentials file (~/.claude/.credentials.json) present"
+  elif [ "$CLI_AUTH_OK" = "1" ]; then
+    record_result "D4" "PASS" "Post-login auth present (Mode B)" "Verified via 'claude auth status'"
+  elif [ "$HAS_OAUTH_ACCT" = "1" ]; then
+    record_result "D4" "PASS" "Post-login auth present (Mode B)" "oauthAccount present in ~/.claude.json (Keychain unreadable in sandbox)"
   else
-    record_result "D4" "FAIL" "Post-login auth present" "Neither setup-token nor Keychain OAuth credential found"
+    record_result "D4" "FAIL" "Post-login auth present" "No setup-token, Keychain entry, .credentials.json, or active 'claude auth status' found"
   fi
 fi
 
