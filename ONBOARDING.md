@@ -63,15 +63,18 @@ bash scripts/audit_claude_traces.sh
 
 ## Phase 3: 系统时区合规 + 独立 Fail-Closed 代理桥接隔离
 
-### 3.1 系统时区防撕裂（避免 `Asia/Shanghai`）
-在获得用户确认后，将 macOS 系统时区调整为受支持地区（推荐对齐出口如 `America/Los_Angeles`；若用户日常习惯看 UTC+8，可设为 `Asia/Singapore` 或 `Asia/Taipei`，因为 Phase 3.3 会为 Claude CLI 进程强制注入 `INJECTED_TZ`）：
+### 3.1 系统时区防撕裂 + 关闭自动时区与定位暴露
+在获得用户确认后，将 macOS 系统时区调整为受支持地区（推荐对齐出口如 `America/Los_Angeles`；若用户日常习惯看 UTC+8，可设为 `Asia/Singapore` 或 `Asia/Taipei`，因为 Phase 3.3 会为 Claude CLI 进程强制注入 `INJECTED_TZ`），并**关闭自动设定时区**：
 
 ```bash
 sudo systemsetup -setusingnetworktime on
 sudo systemsetup -settimezone "<America/Los_Angeles 或 Asia/Singapore>"
+sudo defaults write /Library/Preferences/com.apple.timezone.auto Active -bool false
 ```
 
-并引导用户在「系统设置 → 通用 → 日期与时间」**关闭「使用当前位置自动设定时区」**，防止系统自动切回上海时区。
+由于 macOS 定位总开关受系统 TCC 保护无法由非 root 脚本直接读写，务必引导用户手动核对以下两项图形设置：
+1. **日期与时间**：「系统设置 → 通用 → 日期与时间」确认已关闭「使用当前位置自动设定时区」；
+2. **定位服务**：「系统设置 → 隐私与安全性 → 定位服务」建议关闭整体定位服务（或至少关闭浏览器定位及最底部「系统服务 → 设定时区」），防止应用或网页读取国内物理定位。
 
 ### 3.2 主 Clash Verge 防漏基线与防双跳确认
 引导用户（或协助核对）主 Clash Verge：

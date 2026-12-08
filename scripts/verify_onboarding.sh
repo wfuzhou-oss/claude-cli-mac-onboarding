@@ -301,13 +301,14 @@ fi
 # ======================================================================
 printf "\n${CYAN}[Domain C] Main Network Baseline & System Leak Defense${NC}\n"
 
-# C1. TUN utun interface active with Fake-IP 198.18.0.x
-if ifconfig 2>/dev/null | grep -A 2 -E 'utun[0-9]+:' | grep -q '198.18.0.'; then
-  record_result "C1" "PASS" "Clash TUN virtual NIC active" "utun with 198.18.0.x Fake-IP detected"
+# C1. TUN utun interface active with Fake-IP (198.18.0.0/15)
+C1_TUN="$(ifconfig 2>/dev/null | awk '/^utun[0-9]+:/{iface=$1; sub(":","",iface); in_u=1; next} /^[^ \t]/{in_u=0} in_u && /inet 198\.1[89]\./{print iface " (" $2 ")"; exit}' || true)"
+if [ -n "$C1_TUN" ]; then
+  record_result "C1" "PASS" "Clash TUN virtual NIC active" "Fake-IP utun detected: $C1_TUN"
 elif [ "$BRIDGE_PORT" != "0" ]; then
-  record_result "C1" "WARN" "Clash TUN virtual NIC active" "No 198.18.0.x utun detected (Claude CLI is isolated via dedicated bridge, but enabling TUN is still recommended for system defense)"
+  record_result "C1" "WARN" "Clash TUN virtual NIC active" "No 198.18.0.0/15 utun detected (Claude CLI is isolated via dedicated bridge, but enabling TUN is still recommended for system defense)"
 else
-  record_result "C1" "FAIL" "Clash TUN virtual NIC active" "No utun interface with 198.18.0.x found (enable TUN Mode in Clash Verge)"
+  record_result "C1" "FAIL" "Clash TUN virtual NIC active" "No utun interface with 198.18.0.0/15 found (enable TUN Mode in Clash Verge)"
 fi
 
 # Locate active Clash Verge Rev profile or runtime config

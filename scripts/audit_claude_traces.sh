@@ -262,8 +262,9 @@ fi
 section "Snapshot: System Timezone & Network"
 TZ_LINK="$(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||' || echo 'unknown')"
 echo "  System Timezone : $TZ_LINK"
-if ifconfig 2>/dev/null | grep -A 2 -E 'utun[0-9]+:' | grep -q '198.18.0.'; then
-  echo "  Clash TUN utun  : ACTIVE (198.18.0.x detected)"
+TUN_MATCH="$(ifconfig 2>/dev/null | awk '/^utun[0-9]+:/{iface=$1; sub(":","",iface); in_u=1; next} /^[^ \t]/{in_u=0} in_u && /inet 198\.1[89]\./{print iface " (" $2 ")"; exit}' || true)"
+if [ -n "$TUN_MATCH" ]; then
+  echo "  Clash TUN utun  : ACTIVE ($TUN_MATCH)"
 else
   echo "  Clash TUN utun  : NOT DETECTED"
 fi
