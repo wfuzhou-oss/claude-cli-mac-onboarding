@@ -708,6 +708,41 @@ PY
   else
     record_result "E6" "FAIL" "Zsh Fail-Closed wrapper & TZ injection" "Missing $HOOK_FILE or not sourced in ~/.zshrc"
   fi
+
+  # E7. Browser Guard (shims/open + BROWSER=/usr/bin/true + settings.json deny)
+  OPEN_SHIM="$HOME/.config/claude-bridge/shims/open"
+  E7_ISSUES=""
+  if [ ! -x "$OPEN_SHIM" ]; then
+    E7_ISSUES="$E7_ISSUES missing-open-shim"
+  else
+    SHIM_TEST="$("$OPEN_SHIM" "https://claude.ai/test-browser-guard" 2>&1 || true)"
+    if ! echo "$SHIM_TEST" | grep -q "Claude Browser Guard"; then
+      E7_ISSUES="$E7_ISSUES open-shim-did-not-block"
+    fi
+  fi
+  if [ ! -f "$HOOK_FILE" ] || ! grep -q 'BROWSER="/usr/bin/true"' "$HOOK_FILE" || ! grep -q '_CLAUDE_SHIMS_DIR' "$HOOK_FILE"; then
+    E7_ISSUES="$E7_ISSUES hook-missing-browser-guard"
+  fi
+  E7_SETTINGS="$(python3 - "$HOME/.claude/settings.json" <<'PY'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+    env_ok = d.get("env", {}).get("BROWSER") == "/usr/bin/true"
+    deny = d.get("permissions", {}).get("deny", [])
+    deny_ok = "Bash(open *claude.ai*)" in deny and "Bash(open *anthropic.com*)" in deny
+    print("OK" if (env_ok and deny_ok) else f"env_browser={env_ok},deny_rules={deny_ok}")
+except Exception as e:
+    print(f"err={e}")
+PY
+)"
+  if [ "$E7_SETTINGS" != "OK" ]; then
+    E7_ISSUES="$E7_ISSUES settings($E7_SETTINGS)"
+  fi
+  if [ -z "$E7_ISSUES" ]; then
+    record_result "E7" "PASS" "Browser Guard (prevent system browser leaks)" "shims/open live-blocked claude.ai + BROWSER=/usr/bin/true + settings.json deny"
+  else
+    record_result "E7" "FAIL" "Browser Guard (prevent system browser leaks)" "Issues:$E7_ISSUES (run setup_claude_bridge.sh --browser-guard-only)"
+  fi
 else
   # TUN-only mode: verify Anthropic reachability over TUN
   C7_CODE="$(env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY curl -sS --noproxy '*' -o /dev/null -w '%{http_code}' --max-time 8 https://api.anthropic.com/v1/messages 2>/dev/null || echo '000')"

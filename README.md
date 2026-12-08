@@ -8,8 +8,8 @@
 2. **独立单节点透明桥接（与主 Clash 彻底解耦）**：通过 `scripts/setup_claude_bridge.sh` 从交付方订阅中提取唯一指定节点，拉起独立 `LaunchAgent` 本地桥接（`127.0.0.1:27895`，`ipv6: false`，唯一规则 `MATCH,claude-dedicated`）。
    - **主 Clash 切错节点零影响**：接收方在主 Clash Verge 里切香港/日本/机场节点或退出主 Clash，Claude CLI 流量不受影响；
    - **断桥即中断（Fail-Closed）**：桥接进程异常时，Zsh `claude()` 包装器前置 `nc -z` 探活直接阻断启动（`rc=1`）；运行中若中继节点故障，桥接内无 `DIRECT` 也无备选节点，连接直接失败中断，绝不回落直连或其他代理；
-   - **双保险锁死（Shell + `settings.json`）**：Zsh 包装器与 `~/.claude/settings.json` 同时锁死 `HTTP(S)_PROXY`、清空 `ALL_PROXY`、强制注入进程级 `TZ` 并开启 4 项隐私防遥测开关（即使从 IDE/子进程绕过 Zsh 启动也不逃逸）。
-3. **5 大域 24+ 项确定性验收**：交付前运行 `scripts/verify_onboarding.sh --stage pre-login`，返回严格退出码（`0=ALL PASS` / `1=FAIL`）与脱敏报告，交付方核验无误后再放行凭据。
+   - **双保险锁死 + Browser Guard（Shell + `settings.json`）**：Zsh 包装器与 `~/.claude/settings.json` 同时锁死 `HTTP(S)_PROXY`、清空 `ALL_PROXY`、强制注入进程级 `TZ`、开启 4 项隐私防遥测开关，并通过 `BROWSER=/usr/bin/true` + 进程级 `shims/open` + `permissions.deny` 拦住 Claude CLI 自动拉起系统默认浏览器打开 `claude.ai`/`anthropic.com`（不影响 `localhost` 开发预览）。
+3. **5 大域 25+ 项确定性验收**：交付前运行 `scripts/verify_onboarding.sh --stage pre-login`，返回严格退出码（`0=ALL PASS` / `1=FAIL`）与脱敏报告，交付方核验无误后再放行凭据。
 
 ## 目录结构
 

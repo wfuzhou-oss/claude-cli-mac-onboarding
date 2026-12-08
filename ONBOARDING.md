@@ -93,11 +93,12 @@ bash scripts/setup_claude_bridge.sh \
   # 如有公司内网域名直连需求，追加：--extra-no-proxy "corp.example.com,.corp.example.com"
 ```
 
-该脚本自动完成四件事：
+该脚本自动完成五件事：
 1. 提取唯一指定节点生成 `~/.config/claude-bridge/config.yaml`（`chmod 600`、`ipv6: false`、唯一规则 `MATCH,claude-dedicated`，**无 `DIRECT`、无其他备选节点**）；
 2. 注册开机自启、崩溃自愈的 `LaunchAgent`（`com.user.claude-dedicated-bridge`，复用 Clash Verge 自带的 `verge-mihomo`）；
-3. 在 `~/.zshrc` 接入 `~/.config/claude-bridge/shell-hook.zsh`：接管 `claude()` 命令，**启动前 `nc -z` 探活断桥即中断（Fail-Closed）**，强制覆盖 `HTTP(S)_PROXY=http://127.0.0.1:<BRIDGE_PORT>`、清空 `ALL_PROXY` 并注入 `TZ="$INJECTED_TZ"`；同时提供 `claude-bridge-status` 速查命令；
-4. 在 `~/.claude/settings.json` 写入**第二层双保险**（同样锁定桥接端口、`ALL_PROXY=""`、`TZ` 与 4 项隐私防遥测开关），防止从 IDE 或子进程绕过 Zsh 时逃逸到主 Clash。
+3. 安装进程级 **Browser Guard**（`~/.config/claude-bridge/shims/open`）：仅拦截 `claude.ai` / `anthropic.com` / `clau.de` 自动拉起系统默认浏览器，对本地文件与 `localhost` 开发预览正常透传，且仅作用于 Claude CLI 进程 `PATH`；
+4. 在 `~/.zshrc` 接入 `~/.config/claude-bridge/shell-hook.zsh`：接管 `claude()` 命令，**启动前 `nc -z` 探活断桥即中断（Fail-Closed）**、拦截 `--chrome` 扩展桥、注入 `BROWSER=/usr/bin/true` 与 `shims/open`、强制覆盖 `HTTP(S)_PROXY=http://127.0.0.1:<BRIDGE_PORT>`、清空 `ALL_PROXY` 并注入 `TZ="$INJECTED_TZ"`；
+5. 在 `~/.claude/settings.json` 写入**第二层双保险**（锁定桥接端口、`ALL_PROXY=""`、`TZ`、`BROWSER=/usr/bin/true`、4 项隐私防遥测开关以及 `permissions.deny` 禁止 Bash 执行 `open *claude.ai*` / `open *anthropic.com*`）。
 
 **Completion criterion**：`setup_claude_bridge.sh` 成功退出，且实测经 `127.0.0.1:$BRIDGE_PORT` 输出的 `ipinfo.io` IP 精确等于 `EXPECTED_IP`。
 
